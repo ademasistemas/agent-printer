@@ -1,0 +1,38 @@
+# Local runtime configuration
+config.yaml
+.env
+.env.*
+
+# Python cache and tooling
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Build and packaging artifacts
+build/
+dist/
+*.egg-info/
+*.pyz
+*.toc
+
+# Installer and generated binaries at repo root
+*.exe
+*.zip
+
+# Logs
+*.log
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
