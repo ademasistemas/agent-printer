@@ -1,0 +1,12 @@
+cloud_base_url: "https://lanonamaria-test.ademasistemas.com/api/print/v1"
+api_key: "apg_zSgSCrWqi3MJSbPgL50gAJPBkuVEQ0d5PUKVJpCXUO9TlZl1"
+# api_key: "apg_LaxxCpA2DZ2pgjACP6hCQIercJbG81TAaYWhUOMxYZMXzs27"
+store_id: "store-001"
+pos_id: "caja-01"
+agent_name: "PC-CAJA-01"
+poll_interval_ms: 2000
+heartbeat_interval_sec: 15
+request_timeout_sec: 15
+max_payload_bytes: 262144
+verify_ssl: true
+log_level: "INFO"
