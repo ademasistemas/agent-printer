@@ -51,6 +51,7 @@ class AgentConfig:
     max_payload_bytes: int = 262_144
     verify_ssl: bool = True
     log_level: str = "INFO"
+    auto_start_worker: bool = True
 
 
 def normalize_cloud_base_url(value: str) -> str:

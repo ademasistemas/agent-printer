@@ -17,7 +17,9 @@ logger = logging.getLogger(__name__)
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Agent Printer - Local Print Agent")
     parser.add_argument("--config", default=str(DEFAULT_CONFIG_PATH), help="Ruta de config.yaml")
-    parser.add_argument("--mode", choices=["worker", "setup", "test-usb", "test-lan", "ui"], default="worker")
+    # Default "ui": abrir el exe sin argumentos debe mostrar ventana, no dejar un worker invisible.
+    parser.add_argument("--mode", choices=["worker", "setup", "test-usb", "test-lan", "ui"], default="ui")
+    parser.add_argument("--minimized", action="store_true", help="Inicia la UI oculta en la bandeja del sistema")
     parser.add_argument("--usb-printer", default="")
     parser.add_argument("--lan-ip", default="")
     parser.add_argument("--lan-port", type=int, default=9100)
@@ -88,7 +90,7 @@ def main() -> None:
         except Exception:
             logger.warning("UI iniciada sin config válida en %s; usando log level INFO", config_path)
         setup_logging(log_level, log_dir)
-        run_dashboard(config_path)
+        run_dashboard(config_path, start_minimized=args.minimized)
         return
 
     if args.mode == "setup":

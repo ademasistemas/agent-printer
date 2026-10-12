@@ -14,7 +14,6 @@ a = Analysis(
         (str(ROOT / 'config.example.yaml'), '.'),
         (str(ROOT / 'favicon.ico'), '.'),
         (str(ROOT / 'logo.svg'), '.'),
-        (str(ROOT / 'scripts' / 'install_agent_task.ps1'), 'scripts'),
         (str(ROOT / 'scripts' / 'uninstall_agent_task.ps1'), 'scripts'),
     ],
     hiddenimports=[

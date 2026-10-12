@@ -14,6 +14,8 @@ from .printer_backends import list_windows_printers, print_lan_raw, print_usb_ra
 
 logger = logging.getLogger(__name__)
 
+_MAX_ERROR_BACKOFF_SEC = 30.0
+
 
 class AgentWorker:
     def __init__(
@@ -151,6 +153,8 @@ class AgentWorker:
         if stop_event is None:
             stop_event = threading.Event()
 
+        consecutive_errors = 0
+
         while not stop_event.is_set():
             try:
                 heartbeat_sent = self._maybe_heartbeat()
@@ -159,6 +163,7 @@ class AgentWorker:
 
                 job = self.client.next_job()
                 self._emit("cloud_ok", endpoint="/jobs/next")
+                consecutive_errors = 0
 
                 if not job:
                     self._emit("poll_no_job", at=datetime.now().isoformat())
@@ -195,8 +200,16 @@ class AgentWorker:
                     )
 
             except Exception as exc:
-                logger.exception("Error en loop principal del agente")
+                consecutive_errors += 1
+                # El traceback completo solo la primera vez de la racha: con el cloud caído
+                # este bloque se repetía cada 2 s y hacía crecer el log sin control.
+                if consecutive_errors == 1:
+                    logger.exception("Error en loop principal del agente")
+                else:
+                    logger.error("Error en loop principal del agente (fallo consecutivo %s): %s", consecutive_errors, exc)
+
                 self._emit("cloud_error", error=str(exc), at=datetime.now().isoformat())
-                time.sleep(poll_seconds)
+                backoff = min(poll_seconds * consecutive_errors, _MAX_ERROR_BACKOFF_SEC)
+                stop_event.wait(backoff)
 
         self._emit("worker_stopped", at=datetime.now().isoformat())

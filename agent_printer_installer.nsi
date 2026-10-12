@@ -4,10 +4,10 @@
 
 !define APP_NAME "Agent Printer"
 !ifndef APP_VERSION
-!define APP_VERSION "1.0.5"
+!define APP_VERSION "1.0.7"
 !endif
 !ifndef APP_BUILD
-!define APP_BUILD "1.0.5.0"
+!define APP_BUILD "1.0.7.0"
 !endif
 !define APP_PUBLISHER "ADE"
 !define DIST_DIR "dist\\agent_printer"
@@ -44,6 +44,13 @@ Var CtrlStoreId
 Var CtrlPosId
 Var CtrlAgentName
 
+!define MUI_FINISHPAGE_RUN "$INSTDIR\\agent_printer.exe"
+!define MUI_FINISHPAGE_RUN_FUNCTION LaunchAgentAsUser
+!define MUI_FINISHPAGE_RUN_TEXT "Abrir Agent Printer ahora"
+!define MUI_FINISHPAGE_SHOWREADME ""
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "Iniciar Agent Printer automáticamente al encender la PC"
+!define MUI_FINISHPAGE_SHOWREADME_FUNCTION EnableAutoStart
+
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 Page custom ConfigPageCreate ConfigPageLeave
@@ -61,11 +68,12 @@ Section "Install"
   File /r "${DIST_DIR}\\*.*"
 
   CreateDirectory "$SMPROGRAMS\\Agent Printer"
-  CreateShortcut "$SMPROGRAMS\\Agent Printer\\Agent Printer UI.lnk" "$INSTDIR\\agent_printer.exe" '--config "$APPDATA\\AgentPrinter\\config.yaml" --mode ui'
+  CreateShortcut "$SMPROGRAMS\\Agent Printer\\Agent Printer UI.lnk" "$INSTDIR\\agent_printer.exe" '--mode ui'
   CreateShortcut "$SMPROGRAMS\\Agent Printer\\Desinstalar Agent Printer.lnk" "$INSTDIR\\uninstall.exe"
-    SetShellVarContext current
-    CreateShortcut "$DESKTOP\\Agent Printer.lnk" "$INSTDIR\\agent_printer.exe" '--config "$APPDATA\\AgentPrinter\\config.yaml" --mode ui'
-    SetShellVarContext all
+
+  ; Config y accesos del usuario actual: la app lee config.yaml desde %APPDATA% (roaming) del usuario
+  SetShellVarContext current
+  CreateShortcut "$DESKTOP\\Agent Printer.lnk" "$INSTDIR\\agent_printer.exe" '--mode ui'
 
   CreateDirectory "$APPDATA\\AgentPrinter"
   CreateDirectory "$APPDATA\\AgentPrinter\\logs"
@@ -84,8 +92,10 @@ Section "Install"
   FileWrite $0 "verify_ssl: true$\r$\n"
   FileWrite $0 "log_level: $\"INFO$\"$\r$\n"
   FileClose $0
+  SetShellVarContext all
 
-  ExecWait 'powershell -ExecutionPolicy Bypass -File "$INSTDIR\\scripts\\install_agent_task.ps1" -InstallDir "$INSTDIR" -ConfigDir "$APPDATA\\AgentPrinter"'
+  ; Elimina la tarea programada de versiones anteriores (reemplazada por inicio automático por usuario)
+  ExecWait 'powershell -ExecutionPolicy Bypass -File "$INSTDIR\\_internal\\scripts\\uninstall_agent_task.ps1"'
 
   WriteRegStr HKLM "Software\\AgentPrinter" "InstallDir" "$INSTDIR"
   WriteRegStr HKLM "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AgentPrinter" "DisplayName" "${APP_NAME}"
@@ -99,8 +109,9 @@ SectionEnd
 Section "Uninstall"
   SetShellVarContext current
   Delete "$DESKTOP\Agent Printer.lnk"
+  DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Run" "AgentPrinter"
   SetShellVarContext all
-  ExecWait 'powershell -ExecutionPolicy Bypass -File "$INSTDIR\\scripts\\uninstall_agent_task.ps1"'
+  ExecWait 'powershell -ExecutionPolicy Bypass -File "$INSTDIR\\_internal\\scripts\\uninstall_agent_task.ps1"'
   Delete "$SMPROGRAMS\\Agent Printer\\Agent Printer UI.lnk"
   Delete "$SMPROGRAMS\\Agent Printer\\Desinstalar Agent Printer.lnk"
     Delete "$DESKTOP\\Agent Printer.lnk"
@@ -109,6 +120,19 @@ Section "Uninstall"
   DeleteRegKey HKLM "Software\\AgentPrinter"
   DeleteRegKey HKLM "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AgentPrinter"
 SectionEnd
+
+Function LaunchAgentAsUser
+  ; El instalador corre elevado: un Exec directo dejaría la app como administrador, distinto
+  ; a como la lanza el inicio automático. Vía explorer.exe arranca con el token del usuario.
+  Exec '"$WINDIR\explorer.exe" "$INSTDIR\agent_printer.exe"'
+FunctionEnd
+
+Function EnableAutoStart
+  ; Contexto de usuario: al salir de la sección quedó en "all" y $APPDATA apuntaría a C:\ProgramData.
+  SetShellVarContext current
+  ; Barras simples a propósito: la app compara esta ruta con la suya para detectar entradas obsoletas.
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "AgentPrinter" '"$INSTDIR\agent_printer.exe" --config "$APPDATA\AgentPrinter\config.yaml" --mode ui --minimized'
+FunctionEnd
 
 Function ConfigPageCreate
   IfFileExists "$APPDATA\\AgentPrinter\\config.yaml" 0 +2
@@ -194,6 +218,10 @@ append_print_v1:
 
 done:
 FunctionEnd
+
+
+
+
 
 
 

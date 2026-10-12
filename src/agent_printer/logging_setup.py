@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 import logging
+import sys
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
+
+_MAX_LOG_BYTES = 2 * 1024 * 1024
+_BACKUP_COUNT = 3
 
 
 def setup_logging(log_level: str, log_dir: Path) -> None:
@@ -10,11 +15,23 @@ def setup_logging(log_level: str, log_dir: Path) -> None:
 
     level = getattr(logging, log_level.upper(), logging.INFO)
 
+    handlers: list[logging.Handler] = [
+        RotatingFileHandler(
+            log_file,
+            maxBytes=_MAX_LOG_BYTES,
+            backupCount=_BACKUP_COUNT,
+            encoding="utf-8",
+        )
+    ]
+
+    # En el build con ventana (console=False) sys.stderr es None y un StreamHandler
+    # falla en cada registro escrito.
+    if sys.stderr is not None:
+        handlers.append(logging.StreamHandler())
+
     logging.basicConfig(
         level=level,
         format="%(asctime)s [%(levelname)s] %(name)s - %(message)s",
-        handlers=[
-            logging.FileHandler(log_file, encoding="utf-8"),
-            logging.StreamHandler(),
-        ],
+        handlers=handlers,
+        force=True,
     )

@@ -107,16 +107,20 @@ El instalador:
 - copia binarios en `C:\Program Files\AgentPrinter\`
 - guarda config en `%APPDATA%\AgentPrinter\config.yaml`
 - crea logs en `%APPDATA%\AgentPrinter\logs\`
-- crea/actualiza tarea programada `AgentPrinter`.
+- al final ofrece **"Iniciar Agent Printer automáticamente al encender la PC"** (marcado por defecto): registra el agente en el inicio de Windows del usuario (clave `Run` de `HKCU`) y elimina la tarea programada de versiones anteriores.
+
+El inicio automático también puede activarse o desactivarse en cualquier momento desde la app: pestaña **Configuración → "Iniciar con Windows (al encender la PC)"** y luego **Guardar configuración**.
+
+Al encender la PC, el agente arranca minimizado en la bandeja del sistema (ícono junto al reloj) y comienza a procesar trabajos automáticamente.
 
 ---
 
 ## 4) Verificar agente activo
 
-### 4.1 Revisar tarea programada
+### 4.1 Revisar inicio automático
 
 ```powershell
-Get-ScheduledTask -TaskName AgentPrinter
+Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name AgentPrinter
 ```
 
 ### 4.2 Revisar logs locales

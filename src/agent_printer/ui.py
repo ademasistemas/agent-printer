@@ -13,6 +13,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from . import __version__
+from .autostart import disable_autostart, enable_autostart, is_autostart_enabled, sync_autostart_command
 from .config import DEFAULT_API_BASE_PATH, AgentConfig, default_log_file, load_config, normalize_cloud_base_url, save_config
 from .printer_backends import list_windows_printers
 from .worker import AgentWorker
@@ -48,9 +49,14 @@ class DashboardState:
 
 
 class AgentDashboard:
-    def __init__(self, config_path: Path) -> None:
-        self.config_path = config_path
+    def __init__(self, config_path: Path, start_minimized: bool = False) -> None:
+        # Se resuelve a ruta absoluta: al arrancar con Windows el directorio actual es C:\Windows\system32
+        # y una ruta relativa dejaría a la UI sin encontrar el config.
+        self.config_path = Path(config_path).expanduser().resolve()
+        config_path = self.config_path
+        self.start_minimized = start_minimized
         self.config = self._load_config_or_defaults(config_path)
+        sync_autostart_command(config_path)
         logger.info("UI iniciada con config_path=%s store=%s pos=%s agent=%s", config_path, self.config.store_id, self.config.pos_id, self.config.agent_name)
 
         self._state = DashboardState()
@@ -80,6 +86,29 @@ class AgentDashboard:
         self._schedule_ui_refresh()
 
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+
+        if self._is_config_complete() and self.config.auto_start_worker:
+            logger.info("Auto-inicio del worker habilitado en config; iniciando agente")
+            self._start_worker(silent=True)
+
+        # El ocultado no depende de que el worker haya arrancado: si se pidió --minimized,
+        # la ventana nunca debe aparecer en pantalla al encender la PC.
+        if self.start_minimized:
+            if self._tray_icon:
+                logger.info("Inicio minimizado: UI oculta en bandeja del sistema")
+                self.root.after(300, self._hide_to_tray)
+            else:
+                logger.warning("Inicio minimizado sin bandeja disponible; se minimiza la ventana a la barra de tareas")
+                self.root.after(300, self.root.iconify)
+
+    def _is_config_complete(self) -> bool:
+        return bool(
+            self.config.cloud_base_url.strip()
+            and self.config.api_key.strip()
+            and self.config.store_id.strip()
+            and self.config.pos_id.strip()
+            and self.config.agent_name.strip()
+        )
 
     def _load_config_or_defaults(self, config_path: Path) -> AgentConfig:
         try:
@@ -301,6 +330,8 @@ class AgentDashboard:
         self.var_cfg_max_payload_bytes = tk.StringVar()
         self.var_cfg_verify_ssl = tk.BooleanVar(value=True)
         self.var_cfg_log_level = tk.StringVar()
+        self.var_cfg_auto_start_worker = tk.BooleanVar(value=True)
+        self.var_cfg_autostart_windows = tk.BooleanVar(value=self._read_autostart_state())
 
         self._cfg_row(card, 1, "Cloud Base URL (solo dominio)", self.var_cfg_cloud_base_url)
         ttk.Label(card, text=f"Se completa automáticamente con {DEFAULT_API_BASE_PATH}", style="SubHeader.TLabel").grid(row=2, column=1, columnspan=3, sticky="w", pady=(0, 4))
@@ -317,8 +348,16 @@ class AgentDashboard:
         ttk.Label(card, text="verify_ssl", style="CardValue.TLabel").grid(row=12, column=0, sticky="w", pady=4)
         ttk.Checkbutton(card, variable=self.var_cfg_verify_ssl).grid(row=12, column=1, sticky="w", pady=4)
 
+        ttk.Label(card, text="Iniciar agente al abrir la app", style="CardValue.TLabel").grid(row=13, column=0, sticky="w", pady=4)
+        ttk.Checkbutton(card, variable=self.var_cfg_auto_start_worker).grid(row=13, column=1, sticky="w", pady=4)
+
+        ttk.Label(card, text="Iniciar con Windows (al encender la PC)", style="CardValue.TLabel").grid(row=14, column=0, sticky="w", pady=4)
+        # Se aplica al instante: "Guardar configuración" se bloquea con el agente corriendo
+        # y el tilde quedaría sin efecto.
+        ttk.Checkbutton(card, variable=self.var_cfg_autostart_windows, command=self._apply_autostart_setting).grid(row=14, column=1, sticky="w", pady=4)
+
         actions = ttk.Frame(card, style="Card.TFrame")
-        actions.grid(row=13, column=0, columnspan=4, sticky="w", pady=(16, 0))
+        actions.grid(row=15, column=0, columnspan=4, sticky="w", pady=(16, 0))
 
         ttk.Button(actions, text="Recargar desde archivo", command=self._reload_config_form).pack(side=tk.LEFT)
         ttk.Button(actions, text="Guardar configuración", command=self._save_config_form).pack(side=tk.LEFT, padx=(8, 0))
@@ -328,7 +367,7 @@ class AgentDashboard:
             text=f"Archivo: {self.config_path}",
             style="SubHeader.TLabel",
         )
-        info.grid(row=14, column=0, columnspan=4, sticky="w", pady=(12, 0))
+        info.grid(row=16, column=0, columnspan=4, sticky="w", pady=(12, 0))
 
         for column in range(4):
             card.columnconfigure(column, weight=1)
@@ -352,6 +391,8 @@ class AgentDashboard:
         self.var_cfg_max_payload_bytes.set(str(config.max_payload_bytes))
         self.var_cfg_verify_ssl.set(bool(config.verify_ssl))
         self.var_cfg_log_level.set(config.log_level)
+        self.var_cfg_auto_start_worker.set(bool(config.auto_start_worker))
+        self.var_cfg_autostart_windows.set(self._read_autostart_state())
 
     def _reload_config_form(self) -> None:
         try:
@@ -381,16 +422,74 @@ class AgentDashboard:
                 max_payload_bytes=int(self.var_cfg_max_payload_bytes.get().strip()),
                 verify_ssl=bool(self.var_cfg_verify_ssl.get()),
                 log_level=self.var_cfg_log_level.get().strip() or "INFO",
+                auto_start_worker=bool(self.var_cfg_auto_start_worker.get()),
             )
             save_config(self.config_path, new_config)
             self.config = new_config
             self._update_subtitle()
+            self._apply_autostart_setting(ensure_worker_autostart=False)
             messagebox.showinfo("Configuración", "Cambios guardados correctamente.")
         except ValueError as exc:
             messagebox.showerror("Configuración", f"Valores inválidos:\n{exc}")
         except Exception as exc:
             logger.exception("Error guardando configuración")
             messagebox.showerror("Configuración", f"No se pudo guardar config:\n{exc}")
+
+    def _read_autostart_state(self) -> bool:
+        try:
+            return is_autostart_enabled()
+        except Exception:
+            logger.exception("No se pudo leer estado de auto-inicio con Windows")
+            return False
+
+    def _apply_autostart_setting(self, ensure_worker_autostart: bool = True) -> None:
+        enabled = bool(self.var_cfg_autostart_windows.get())
+        try:
+            if enabled:
+                enable_autostart(self.config_path)
+            else:
+                disable_autostart()
+        except Exception as exc:
+            logger.exception("Error aplicando auto-inicio con Windows enabled=%s", enabled)
+            messagebox.showerror(
+                "Iniciar con Windows",
+                f"No se pudo {'habilitar' if enabled else 'deshabilitar'} el inicio automático con Windows:\n{exc}",
+            )
+            self.var_cfg_autostart_windows.set(self._read_autostart_state())
+            return
+
+        if enabled and ensure_worker_autostart:
+            self._ensure_worker_autostart_for_windows_start()
+
+    def _ensure_worker_autostart_for_windows_start(self) -> None:
+        # Iniciar con Windows solo abre la app: sin auto_start_worker quedaría en la bandeja
+        # sin conectar con el cloud, que es justo lo que el usuario espera que pase solo.
+        if not self._is_config_complete():
+            logger.warning("Inicio con Windows activado con configuración incompleta en %s", self.config_path)
+            messagebox.showwarning(
+                "Iniciar con Windows",
+                "Se activó el inicio con Windows, pero la configuración guardada está incompleta.\n"
+                "Completá los datos y presioná «Guardar configuración» para que el agente conecte al encender la PC.",
+            )
+            return
+
+        if self.config.auto_start_worker:
+            return
+
+        self.config.auto_start_worker = True
+        self.var_cfg_auto_start_worker.set(True)
+        try:
+            save_config(self.config_path, self.config)
+        except Exception:
+            logger.exception("No se pudo persistir auto_start_worker al activar el inicio con Windows")
+            return
+
+        logger.info("auto_start_worker activado junto al inicio con Windows")
+        messagebox.showinfo(
+            "Iniciar con Windows",
+            "También se activó «Iniciar agente al abrir la app».\n"
+            "Sin esa opción, al encender la PC solo se abriría el ícono en la bandeja sin conectar con el cloud.",
+        )
 
     def _cloud_base_url_for_display(self, value: str) -> str:
         normalized = normalize_cloud_base_url(value)
@@ -463,7 +562,7 @@ class AgentDashboard:
                 self._state.cloud_last_error_at = self._now()
                 self._state.cloud_last_error = str(data.get("error", "Sin detalle"))
 
-    def _start_worker(self) -> None:
+    def _start_worker(self, silent: bool = False) -> None:
         if self._worker_thread and self._worker_thread.is_alive():
             logger.info("Solicitud iniciar agente ignorada: worker ya está corriendo")
             return
@@ -481,11 +580,13 @@ class AgentDashboard:
             missing_fields.append("Agent Name")
 
         if missing_fields:
-            messagebox.showwarning(
-                "Configuración incompleta",
-                "Completa y guarda estos campos en la pestaña Configuración antes de iniciar el agente:\n- "
-                + "\n- ".join(missing_fields),
-            )
+            logger.warning("No se puede iniciar worker: faltan campos %s", missing_fields)
+            if not silent:
+                messagebox.showwarning(
+                    "Configuración incompleta",
+                    "Completa y guarda estos campos en la pestaña Configuración antes de iniciar el agente:\n- "
+                    + "\n- ".join(missing_fields),
+                )
             return
 
         logger.info("Iniciando worker desde UI")
@@ -693,6 +794,51 @@ class AgentDashboard:
         self.root.mainloop()
 
 
-def run_dashboard(config_path: Path) -> None:
-    dashboard = AgentDashboard(config_path=config_path)
+_ERROR_ALREADY_EXISTS = 183
+_instance_mutex_handle: int | None = None
+
+
+def _acquire_single_instance_lock() -> bool:
+    global _instance_mutex_handle
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        # use_last_error es imprescindible: ctypes preserva y restaura el last-error en cada llamada,
+        # así que kernel32.GetLastError() devolvía 0 y nunca se detectaba la segunda instancia.
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateMutexW.argtypes = (wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR)
+        kernel32.CreateMutexW.restype = wintypes.HANDLE
+
+        handle = kernel32.CreateMutexW(None, False, r"Local\AgentPrinterUI")
+        last_error = ctypes.get_last_error()
+
+        if not handle:
+            logger.warning("No se pudo crear el mutex de instancia única (error=%s); se continúa igualmente", last_error)
+            return True
+
+        # Se conserva el handle a nivel de módulo: el mutex debe vivir mientras viva el proceso.
+        _instance_mutex_handle = handle
+        return last_error != _ERROR_ALREADY_EXISTS
+    except Exception:
+        logger.exception("No se pudo verificar instancia única; se continúa igualmente")
+        return True
+
+
+def run_dashboard(config_path: Path, start_minimized: bool = False) -> None:
+    if not _acquire_single_instance_lock():
+        logger.warning("Agent Printer ya está en ejecución; se cierra esta instancia")
+        if start_minimized:
+            # Arranque con Windows: no molestar con diálogos si ya hay una instancia viva.
+            return
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showinfo(
+            "Agent Printer",
+            "Agent Printer ya se está ejecutando.\nBusca el ícono junto al reloj (bandeja del sistema).",
+        )
+        root.destroy()
+        return
+
+    dashboard = AgentDashboard(config_path=config_path, start_minimized=start_minimized)
     dashboard.run()

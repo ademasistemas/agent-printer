@@ -54,7 +54,7 @@ Instalación estándar:
 - Binarios en `C:\Program Files\AgentPrinter\`.
 - Configuración en `%APPDATA%\AgentPrinter\config.yaml`.
 - Logs en `%APPDATA%\AgentPrinter\logs\`.
-- Ejecución continua vía tarea programada `AgentPrinter`.
+- Ejecución continua vía inicio automático por usuario (clave `Run` de `HKCU`, agente minimizado en bandeja del sistema).
 
 Buenas prácticas:
 - Ejecutar con cuenta de servicio o usuario restringido cuando aplique.
@@ -119,7 +119,7 @@ Parámetros operativos recomendados:
 
 ## 10) Runbook de incidentes
 
-1. Verificar tarea programada `AgentPrinter` activa.
+1. Verificar que el agente esté corriendo (ícono en bandeja del sistema) y el inicio automático registrado (`HKCU:\...\Run\AgentPrinter`).
 2. Confirmar conectividad cloud (`443`) y DNS.
 3. Revisar autenticación (`api_key`).
 4. Validar conectividad/estado de impresora (USB/LAN).

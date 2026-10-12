@@ -44,14 +44,15 @@ Esto evita que el servidor cloud tenga que acceder directamente a IPs privadas o
 agent_printer/
   src/agent_printer/
     api_client.py
+    autostart.py
     cli.py
     config.py
     logging_setup.py
     models.py
     printer_backends.py
+    ui.py
     worker.py
   scripts/
-    install_agent_task.ps1
     uninstall_agent_task.ps1
   config.example.yaml
   requirements.txt
@@ -284,6 +285,8 @@ Copy-Item config.example.yaml config.yaml
 python run.py --config config.yaml --mode worker
 ```
 
+`--mode` por defecto es `ui`: abrir el ejecutable sin argumentos muestra la ventana. Para el worker sin interfaz hay que pasar `--mode worker` explícitamente.
+
 Modos útiles:
 - setup interactivo:
 ```powershell
@@ -344,14 +347,24 @@ El instalador:
 - copia binarios,
 - pide URL/API key/store/pos/agent,
 - guarda config en `%APPDATA%\AgentPrinter\config.yaml`,
-- registra tarea programada `AgentPrinter` al logon.
+- ofrece registrar el inicio automático con Windows (clave `Run` de `HKCU`, marcado por defecto),
+- elimina la tarea programada `AgentPrinter` de versiones anteriores.
+
+El inicio automático se puede activar/desactivar luego desde la UI (pestaña Configuración → "Iniciar con Windows"). El tilde se aplica al instante, sin necesidad de presionar "Guardar configuración". Al activarlo también se activa `auto_start_worker`, porque de lo contrario al encender la PC solo se abriría el ícono en la bandeja sin conectar con el cloud.
+
+Al iniciar sesión, el agente arranca minimizado en la bandeja del sistema (`--mode ui --minimized`) y el worker se inicia solo si la config está completa (`auto_start_worker: true`).
+
+Notas del inicio automático:
+- La entrada de registro guarda rutas absolutas de ejecutable y de `--config`: Windows ejecuta las entradas de `Run` con el directorio actual en `C:\Windows\system32`.
+- El instalador escribe la entrada en el `HKCU` del usuario que aceptó el UAC. Si se instala con una cuenta de administrador distinta a la que opera la caja, activar el inicio automático desde la UI con el usuario correcto.
+- La app se lanza sin elevación (también desde el instalador). No hace falta "ejecutar como administrador".
 
 ---
 
 ## 10) Logs y observabilidad
 
 Archivo de log:
-- `%APPDATA%\AgentPrinter\logs\agent_printer.log`
+- `%APPDATA%\AgentPrinter\logs\agent_printer.log` (rota a los 2 MB, conserva 3 archivos previos)
 
 En modo `--mode ui`, también se registran eventos de interfaz, incluyendo:
 - inicio/cierre de dashboard,

@@ -108,13 +108,20 @@ Artefacto de instalación:
 - `AgentPrinter_Setup_vX.Y.Z.exe`
 
 Post instalación:
-- Tarea programada: `AgentPrinter`
+- Inicio automático (opcional, por defecto activo): clave `Run` en `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\AgentPrinter` que lanza `agent_printer.exe --config "<ruta absoluta>" --mode ui --minimized`
 - Config: `%APPDATA%\AgentPrinter\config.yaml`
-- Logs: `%APPDATA%\AgentPrinter\logs\agent_printer.log`
+- Logs: `%APPDATA%\AgentPrinter\logs\agent_printer.log` (rotativo: 2 MB × 4 archivos)
+
+El inicio automático se administra desde la UI (`src/agent_printer/autostart.py`, pestaña Configuración) o desde el checkbox final del instalador. El tilde de la UI se aplica al instante, sin depender de "Guardar configuración".
+
+Detalles de implementación relevantes:
+- `build_autostart_command()` resuelve rutas absolutas: Windows ejecuta las entradas de `Run` con el directorio actual en `C:\Windows\system32`.
+- `sync_autostart_command()` reescribe la entrada al abrir la UI si quedó desactualizada (por ejemplo tras cambiar de versión o de directorio de instalación). Solo actúa sobre el ejecutable empaquetado.
+- La app se lanza siempre sin elevación. El instalador (que corre elevado) abre la app vía `explorer.exe` para no heredar el token de administrador; correrla elevada no es necesario y produce un entorno distinto al del inicio automático.
+- Instancia única: mutex `Local\AgentPrinterUI` creado con `ctypes.WinDLL(..., use_last_error=True)`. Es obligatorio leer el error con `ctypes.get_last_error()`; `kernel32.GetLastError()` devuelve el valor restaurado por ctypes y nunca detecta la segunda instancia.
 
 Scripts operativos:
-- `scripts/install_agent_task.ps1`
-- `scripts/uninstall_agent_task.ps1`
+- `scripts/uninstall_agent_task.ps1` (limpieza de la tarea programada usada en versiones ≤ 1.0.5)
 
 ---
 

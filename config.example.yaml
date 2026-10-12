@@ -9,3 +9,4 @@ request_timeout_sec: 15
 max_payload_bytes: 262144
 verify_ssl: true
 log_level: "INFO"
+auto_start_worker: true
