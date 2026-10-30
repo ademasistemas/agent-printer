@@ -317,7 +317,14 @@ class AgentDashboard:
         card = ttk.Frame(parent, style="Card.TFrame", padding=14)
         card.pack(fill=tk.BOTH, expand=True)
 
-        ttk.Label(card, text="Configuración del agente", style="CardTitle.TLabel").grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 12))
+        # Las acciones van junto al título: al pie del formulario quedaban fuera de la ventana
+        # en pantallas chicas o con escalado alto.
+        header = ttk.Frame(card, style="Card.TFrame")
+        header.grid(row=0, column=0, columnspan=4, sticky="ew", pady=(0, 12))
+
+        ttk.Label(header, text="Configuración del agente", style="CardTitle.TLabel").pack(side=tk.LEFT)
+        ttk.Button(header, text="Guardar configuración", command=self._save_config_form).pack(side=tk.RIGHT)
+        ttk.Button(header, text="Recargar desde archivo", command=self._reload_config_form).pack(side=tk.RIGHT, padx=(0, 8))
 
         self.var_cfg_cloud_base_url = tk.StringVar()
         self.var_cfg_api_key = tk.StringVar()
@@ -356,18 +363,12 @@ class AgentDashboard:
         # y el tilde quedaría sin efecto.
         ttk.Checkbutton(card, variable=self.var_cfg_autostart_windows, command=self._apply_autostart_setting).grid(row=14, column=1, sticky="w", pady=4)
 
-        actions = ttk.Frame(card, style="Card.TFrame")
-        actions.grid(row=15, column=0, columnspan=4, sticky="w", pady=(16, 0))
-
-        ttk.Button(actions, text="Recargar desde archivo", command=self._reload_config_form).pack(side=tk.LEFT)
-        ttk.Button(actions, text="Guardar configuración", command=self._save_config_form).pack(side=tk.LEFT, padx=(8, 0))
-
         info = ttk.Label(
             card,
             text=f"Archivo: {self.config_path}",
             style="SubHeader.TLabel",
         )
-        info.grid(row=16, column=0, columnspan=4, sticky="w", pady=(12, 0))
+        info.grid(row=15, column=0, columnspan=4, sticky="w", pady=(12, 0))
 
         for column in range(4):
             card.columnconfigure(column, weight=1)

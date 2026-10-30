@@ -1,4 +1,4 @@
-﻿__version__ = "1.0.7"
+﻿__version__ = "1.0.8"
 
 __all__ = [
     "cli",
@@ -8,6 +8,7 @@ __all__ = [
     "printer_backends",
     "ui",
 ]
+
 
 
 
