@@ -5,6 +5,7 @@ import base64
 import logging
 from pathlib import Path
 
+from . import __version__
 from .config import DEFAULT_CONFIG_PATH, AgentConfig, default_log_dir, load_config, save_config
 from .logging_setup import setup_logging
 from .platforms import has_display
@@ -24,6 +25,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--lan-ip", default="")
     parser.add_argument("--lan-port", type=int, default=9100)
     parser.add_argument("--message", default="TEST AGENT PRINTER")
+    parser.add_argument("--version", action="version", version=f"Agent Printer {__version__}")
     return parser.parse_args()
 
 
@@ -125,5 +127,5 @@ def main() -> None:
         return
 
     setup_logging(cfg.log_level, log_dir)
-    logger.info("Iniciando agente con config=%s", config_path)
+    logger.info("Iniciando agente version=%s con config=%s", __version__, config_path)
     AgentWorker(cfg).run_forever()

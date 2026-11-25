@@ -1,5 +1,7 @@
 # Agent Printer en Linux (Ubuntu / Xubuntu)
 
+Disponible desde la versión **1.1.0** (ver [CHANGELOG.md](CHANGELOG.md)).
+
 En Linux el agente corre sin ventana, como servicio del sistema: arranca solo al
 encender la PC, sin que nadie inicie sesión. Usa la misma cola y el mismo protocolo
 que en Windows.
@@ -48,7 +50,7 @@ Tipo **USB** y, como nombre, el de la cola de CUPS (`TICKET`). Tocá **Probar**.
 Desde el repositorio, con los cambios ya commiteados:
 
 ```bash
-git archive --format=tar.gz --prefix=agent-printer/ -o agent-printer-linux.tar.gz HEAD run.py requirements.txt src packaging/linux README_LINUX.md
+git archive --format=tar.gz --prefix=agent-printer/ -o agent-printer-linux.tar.gz HEAD run.py requirements.txt src packaging/linux README_LINUX.md CHANGELOG.md
 ```
 
 En la PC de destino:

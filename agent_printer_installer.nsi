@@ -4,10 +4,10 @@
 
 !define APP_NAME "Agent Printer"
 !ifndef APP_VERSION
-!define APP_VERSION "1.0.8"
+!define APP_VERSION "1.1.0"
 !endif
 !ifndef APP_BUILD
-!define APP_BUILD "1.0.8.0"
+!define APP_BUILD "1.1.0.0"
 !endif
 !define APP_PUBLISHER "ADE"
 !define DIST_DIR "dist\\agent_printer"
@@ -218,6 +218,8 @@ append_print_v1:
 
 done:
 FunctionEnd
+
+
 
 
 

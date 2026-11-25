@@ -6,6 +6,8 @@ Este documento define:
 
 La idea es que este README sea suficiente para implementar la integración end-to-end.
 
+**Versión actual: 1.1.0** (Windows y Linux). Cambios por versión: [CHANGELOG.md](CHANGELOG.md).
+
 ## Mapa de documentación
 
 - Resumen ejecutivo/corporativo: `README_CORPORATIVO_SISTEMA.md`
@@ -19,7 +21,7 @@ La idea es que este README sea suficiente para implementar la integración end-t
 
 ## 1) Qué resuelve `agent_printer`
 
-`agent_printer` corre en Windows dentro del local/sucursal y actúa como puente entre:
+`agent_printer` corre en Windows o Linux dentro del local/sucursal y actúa como puente entre:
 - **backend cloud** (cola de trabajos de impresión),
 - **impresoras locales** (USB o LAN privada).
 
@@ -45,11 +47,11 @@ Esto evita que el servidor cloud tenga que acceder directamente a IPs privadas o
 agent_printer/
   src/agent_printer/
     api_client.py
-    autostart.py
     cli.py
     config.py
     logging_setup.py
     models.py
+    platforms/          # lo propio de cada sistema (windows.py, linux.py)
     printer_backends.py
     ui.py
     worker.py
