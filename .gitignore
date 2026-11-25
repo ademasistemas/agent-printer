@@ -39,3 +39,5 @@ Thumbs.db
 
 # Hashes de instaladores: se publican en la release, no en el repo
 *.exe.sha256
+*.tar.gz
+*.tar.gz.sha256
