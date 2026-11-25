@@ -7,8 +7,8 @@ from pathlib import Path
 
 from .config import DEFAULT_CONFIG_PATH, AgentConfig, default_log_dir, load_config, save_config
 from .logging_setup import setup_logging
+from .platforms import has_display
 from .printer_backends import print_lan_raw, print_usb_raw
-from .ui import run_dashboard
 from .worker import AgentWorker
 
 logger = logging.getLogger(__name__)
@@ -90,6 +90,8 @@ def main() -> None:
         except Exception:
             logger.warning("UI iniciada sin config válida en %s; usando log level INFO", config_path)
         setup_logging(log_level, log_dir)
+        from .ui import run_dashboard
+
         run_dashboard(config_path, start_minimized=args.minimized)
         return
 
@@ -113,7 +115,12 @@ def main() -> None:
         cfg = load_config(config_path)
     except Exception as exc:
         setup_logging("INFO", log_dir)
+        if not has_display():
+            logger.error("No se puede iniciar el worker: config inválida o ausente en %s (%s)", config_path, exc)
+            raise SystemExit(1)
         logger.warning("No se pudo iniciar worker por config inválida o ausente (%s). Se abre UI para configurar.", exc)
+        from .ui import run_dashboard
+
         run_dashboard(config_path)
         return
 

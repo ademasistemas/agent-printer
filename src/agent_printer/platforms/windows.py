@@ -1,10 +1,46 @@
+"""Implementación para Windows: impresión por el spooler y registro de inicio automático."""
+
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
+
+def list_usb_printers() -> list[str]:
+    import win32print
+
+    flags = win32print.PRINTER_ENUM_LOCAL | win32print.PRINTER_ENUM_CONNECTIONS
+    printers = win32print.EnumPrinters(flags)
+    names: list[str] = []
+    for item in printers:
+        if len(item) >= 3 and item[2]:
+            names.append(str(item[2]))
+    return sorted(set(names), key=str.lower)
+
+
+def print_usb_raw(windows_printer_name: str, payload: bytes) -> int:
+    import win32print
+
+    if not windows_printer_name:
+        raise ValueError("windows_printer_name vacío")
+
+    handle = win32print.OpenPrinter(windows_printer_name)
+    try:
+        job = win32print.StartDocPrinter(handle, 1, ("AgentPrinterJob", None, "RAW"))
+        try:
+            win32print.StartPagePrinter(handle)
+            written = win32print.WritePrinter(handle, payload)
+            win32print.EndPagePrinter(handle)
+            return written
+        finally:
+            win32print.EndDocPrinter(handle)
+    finally:
+        win32print.ClosePrinter(handle)
+
 
 _RUN_KEY_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
 _RUN_VALUE_NAME = "AgentPrinter"
@@ -84,3 +120,42 @@ def sync_autostart_command(config_path: Path) -> None:
         logger.info("Comando de auto-inicio reapuntado a esta instalación (anterior: %s)", current)
     except OSError:
         logger.exception("No se pudo actualizar el comando de auto-inicio")
+
+
+_ERROR_ALREADY_EXISTS = 183
+_instance_mutex_handle: int | None = None
+
+
+def acquire_single_instance_lock() -> bool:
+    global _instance_mutex_handle
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        # use_last_error es imprescindible: ctypes preserva y restaura el last-error en cada llamada,
+        # así que kernel32.GetLastError() devolvía 0 y nunca se detectaba la segunda instancia.
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateMutexW.argtypes = (wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR)
+        kernel32.CreateMutexW.restype = wintypes.HANDLE
+
+        handle = kernel32.CreateMutexW(None, False, r"Local\AgentPrinterUI")
+        last_error = ctypes.get_last_error()
+
+        if not handle:
+            logger.warning("No se pudo crear el mutex de instancia única (error=%s); se continúa igualmente", last_error)
+            return True
+
+        # Se conserva el handle a nivel de módulo: el mutex debe vivir mientras viva el proceso.
+        _instance_mutex_handle = handle
+        return last_error != _ERROR_ALREADY_EXISTS
+    except Exception:
+        logger.exception("No se pudo verificar instancia única; se continúa igualmente")
+        return True
+
+
+def open_file(path: Path) -> None:
+    os.startfile(path)
+
+
+def has_display() -> bool:
+    return True

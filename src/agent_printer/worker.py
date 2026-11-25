@@ -10,7 +10,7 @@ from typing import Any, Callable, Optional
 from .api_client import CloudApiClient
 from .config import AgentConfig
 from .models import JobResult, PrintJob
-from .printer_backends import list_windows_printers, print_lan_raw, print_usb_raw
+from .printer_backends import list_usb_printers, print_lan_raw, print_usb_raw
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +69,7 @@ class AgentWorker:
                 usb_printers = self._normalize_usb_printers(external_usb_printers)
                 source = "ui"
             else:
-                usb_printers = self._normalize_usb_printers(list_windows_printers())
+                usb_printers = self._normalize_usb_printers(list_usb_printers())
                 source = "worker"
 
             with self._inventory_lock:

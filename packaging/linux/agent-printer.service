@@ -1,0 +1,22 @@
+[Unit]
+Description=Agent Printer (agente de impresion local)
+Wants=network-online.target
+After=network-online.target cups.service
+
+[Service]
+User=agentprinter
+SupplementaryGroups=lp
+# Los logs se guardan en /var/lib/agent-printer/logs (ademas de journalctl).
+StateDirectory=agent-printer
+WorkingDirectory=/var/lib/agent-printer
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/agent-printer/venv/bin/python /opt/agent-printer/run.py --config /etc/agent-printer/config.yaml --mode worker
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

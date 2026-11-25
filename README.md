@@ -13,6 +13,7 @@ La idea es que este README sea suficiente para implementar la integración end-t
 - Documentación técnica y operativa: `README_DOCUMENTACION_TECNICA.md`
 - Build y release: `README_BUILD_RELEASE_AGENT_PRINTER.md`
 - Instalación paso a paso: `README_PASO_A_PASO_INSTALACION.md`
+- Linux (instalación como servicio): `README_LINUX.md`
 
 ---
 

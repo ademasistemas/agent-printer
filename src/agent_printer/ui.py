@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import os
 import sys
 import threading
 from dataclasses import dataclass, field
@@ -13,9 +12,16 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from . import __version__
-from .autostart import disable_autostart, enable_autostart, is_autostart_enabled, sync_autostart_command
 from .config import DEFAULT_API_BASE_PATH, AgentConfig, default_log_file, load_config, normalize_cloud_base_url, save_config
-from .printer_backends import list_windows_printers
+from .platforms import (
+    acquire_single_instance_lock,
+    disable_autostart,
+    enable_autostart,
+    is_autostart_enabled,
+    list_usb_printers,
+    open_file,
+    sync_autostart_command,
+)
 from .worker import AgentWorker
 
 try:
@@ -611,7 +617,7 @@ class AgentDashboard:
         detected: list[str] = []
         with self._lock:
             try:
-                detected = list_windows_printers()
+                detected = list_usb_printers()
                 self._state.printers = detected
                 logger.info("Actualizar impresoras: detectadas=%s nombres=%s", len(detected), detected)
             except Exception as exc:
@@ -632,7 +638,7 @@ class AgentDashboard:
             self._log_file.parent.mkdir(parents=True, exist_ok=True)
             if not self._log_file.exists():
                 self._log_file.touch(exist_ok=True)
-            os.startfile(self._log_file)
+            open_file(self._log_file)
             logger.info("UI: log abierto correctamente path=%s", self._log_file)
         except Exception as exc:
             logger.exception("UI: error abriendo log path=%s", self._log_file)
@@ -795,39 +801,8 @@ class AgentDashboard:
         self.root.mainloop()
 
 
-_ERROR_ALREADY_EXISTS = 183
-_instance_mutex_handle: int | None = None
-
-
-def _acquire_single_instance_lock() -> bool:
-    global _instance_mutex_handle
-    try:
-        import ctypes
-        from ctypes import wintypes
-
-        # use_last_error es imprescindible: ctypes preserva y restaura el last-error en cada llamada,
-        # así que kernel32.GetLastError() devolvía 0 y nunca se detectaba la segunda instancia.
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.CreateMutexW.argtypes = (wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR)
-        kernel32.CreateMutexW.restype = wintypes.HANDLE
-
-        handle = kernel32.CreateMutexW(None, False, r"Local\AgentPrinterUI")
-        last_error = ctypes.get_last_error()
-
-        if not handle:
-            logger.warning("No se pudo crear el mutex de instancia única (error=%s); se continúa igualmente", last_error)
-            return True
-
-        # Se conserva el handle a nivel de módulo: el mutex debe vivir mientras viva el proceso.
-        _instance_mutex_handle = handle
-        return last_error != _ERROR_ALREADY_EXISTS
-    except Exception:
-        logger.exception("No se pudo verificar instancia única; se continúa igualmente")
-        return True
-
-
 def run_dashboard(config_path: Path, start_minimized: bool = False) -> None:
-    if not _acquire_single_instance_lock():
+    if not acquire_single_instance_lock():
         logger.warning("Agent Printer ya está en ejecución; se cierra esta instancia")
         if start_minimized:
             # Arranque con Windows: no molestar con diálogos si ya hay una instancia viva.
