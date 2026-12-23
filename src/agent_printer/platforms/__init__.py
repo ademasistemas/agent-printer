@@ -10,6 +10,8 @@ import sys
 
 if sys.platform == "win32":
     from . import windows as _impl
+elif sys.platform == "darwin":
+    from . import macos as _impl
 else:
     from . import linux as _impl
 

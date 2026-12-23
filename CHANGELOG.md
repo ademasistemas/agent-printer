@@ -7,6 +7,12 @@ misma para Windows y Linux. Para ver la que tiene una instalación:
 - **Linux:** `/opt/agent-printer/venv/bin/python /opt/agent-printer/run.py --version`
   (también queda en el registro al arrancar el servicio).
 
+## 1.2.0 — 2026-12-23
+
+- Soporte para macOS: impresión por CUPS y arranque automático con LaunchAgent.
+  Instalación con `bash packaging/macos/install.sh` (ver `README_MAC.md`).
+- En Windows y Linux no cambia el funcionamiento.
+
 ## 1.1.0 — 2026-11-25
 
 - Soporte para Linux (Ubuntu / Xubuntu): impresión por CUPS y servicio de systemd.

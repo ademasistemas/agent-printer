@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -26,7 +27,8 @@ def setup_logging(log_level: str, log_dir: Path) -> None:
 
     # En el build con ventana (console=False) sys.stderr es None y un StreamHandler
     # falla en cada registro escrito.
-    if sys.stderr is not None:
+    # El LaunchAgent de macOS apaga la consola para que su archivo de errores no crezca sin límite.
+    if sys.stderr is not None and os.environ.get("AGENT_PRINTER_LOG_CONSOLE") != "0":
         handlers.append(logging.StreamHandler())
 
     logging.basicConfig(

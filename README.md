@@ -6,7 +6,7 @@ Este documento define:
 
 La idea es que este README sea suficiente para implementar la integración end-to-end.
 
-**Versión actual: 1.1.0** (Windows y Linux). Cambios por versión: [CHANGELOG.md](CHANGELOG.md).
+**Versión actual: 1.2.0** (Windows, Linux y macOS). Cambios por versión: [CHANGELOG.md](CHANGELOG.md).
 
 ## Mapa de documentación
 
@@ -16,12 +16,13 @@ La idea es que este README sea suficiente para implementar la integración end-t
 - Build y release: `README_BUILD_RELEASE_AGENT_PRINTER.md`
 - Instalación paso a paso: `README_PASO_A_PASO_INSTALACION.md`
 - Linux (instalación como servicio): `README_LINUX.md`
+- macOS: `README_MAC.md`
 
 ---
 
 ## 1) Qué resuelve `agent_printer`
 
-`agent_printer` corre en Windows o Linux dentro del local/sucursal y actúa como puente entre:
+`agent_printer` corre en Windows, Linux o macOS dentro del local/sucursal y actúa como puente entre:
 - **backend cloud** (cola de trabajos de impresión),
 - **impresoras locales** (USB o LAN privada).
 

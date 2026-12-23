@@ -1,0 +1,43 @@
+name: macOS
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install-and-print:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Instalar con datos de prueba
+        env:
+          AP_CLOUD_URL: http://127.0.0.1:9
+          AP_API_KEY: prueba
+          AP_STORE_ID: store-ci
+          AP_POS_ID: caja-ci
+        run: bash packaging/macos/install.sh
+
+      - name: Imprimir por una cola raw de CUPS
+        run: |
+          APP="$HOME/Library/Application Support/AgentPrinter"
+          nc -l 9100 > ticket.bin &
+          sudo lpadmin -p TICKET -E -v socket://127.0.0.1:9100 -m raw
+          (cd "$APP" && venv/bin/python run.py --mode test-usb --usb-printer TICKET)
+          for _ in $(seq 30); do grep -q "AGENT PRINTER TEST" ticket.bin && break; sleep 1; done
+          grep -q "AGENT PRINTER TEST" ticket.bin
+
+      - name: El agente sigue corriendo
+        run: |
+          launchctl print "gui/$(id -u)/com.ademasistemas.agentprinter" | grep "state = running"
+          grep "AgentWorker iniciado" "$HOME/Library/Application Support/AgentPrinter/logs/agent_printer.log"
+
+      - name: Desinstalar
+        run: bash packaging/macos/uninstall.sh --purge
