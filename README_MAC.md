@@ -20,9 +20,16 @@ descomprimirlo (queda en Descargas, carpeta `agent-printer-main`).
 > <https://github.com/ademasistemas/agent-printer/archive/refs/heads/mac.zip>
 > (carpeta `agent-printer-mac`).
 
-## 3. Agregar la impresora (solo USB)
+## 3. Impresora (solo USB)
 
-Abrir **Terminal** y ver cómo detecta la Mac a la impresora:
+**Si la impresora ya imprime desde la Mac, no hay que agregarla.** Ver su nombre y usar
+ese mismo en el POS (saltear el resto de este paso):
+
+```bash
+lpstat -e
+```
+
+Si no aparece en esa lista, agregarla. Abrir **Terminal** y ver cómo la detecta la Mac:
 
 ```bash
 sudo lpinfo -v | grep usb
@@ -50,7 +57,7 @@ Pide los datos de la caja (la clave no se ve al escribirla). Al final tiene que 
 
 ## 5. Probar
 
-En el POS: tipo **USB**, nombre `TICKET`, y **Probar**.
+En el POS: tipo **USB**, como nombre el que muestra `lpstat -e` (por ejemplo `TICKET`), y **Probar**.
 
 ## 6. Dejarlo fijo
 
