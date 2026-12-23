@@ -17,6 +17,8 @@ La idea es que este README sea suficiente para implementar la integración end-t
 - Instalación paso a paso: `README_PASO_A_PASO_INSTALACION.md`
 - Linux (instalación como servicio): `README_LINUX.md`
 - macOS: `README_MAC.md`
+- Windows: `README_WINDOWS.md`
+- **Guía de instalación por sistema (empezar acá): `README_INSTALACION.md`**
 
 ---
 

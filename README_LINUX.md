@@ -6,33 +6,39 @@ En Linux el agente corre sin ventana, como servicio del sistema: arranca solo al
 encender la PC, sin que nadie inicie sesión. Usa la misma cola y el mismo protocolo
 que en Windows.
 
-## 1. Agregar la impresora en CUPS
+Datos que hay que tener a mano: [README_INSTALACION.md](README_INSTALACION.md).
 
-Conectá la impresora y agregala en `http://localhost:631` como cola **Raw**, con un
-nombre sin espacios (por ejemplo `TICKET`). Para ver las colas:
+## 1. Bajar el agente
 
 ```bash
-lpstat -e
+cd ~/Descargas
+wget -O agent-printer.tar.gz https://github.com/ademasistemas/agent-printer/archive/refs/heads/main.tar.gz
+tar -xzf agent-printer.tar.gz && cd agent-printer-main
 ```
 
-En una impresora de red (puerto 9100) este paso no hace falta.
+## 2. Agregar la impresora (solo USB)
 
-## 2. Tener a mano los datos de la caja
+```bash
+sudo apt install -y cups cups-client
+sudo lpinfo -v | grep usb
+sudo lpadmin -p TICKET -E -v "usb://..." -m raw
+```
 
-En el POS: **Configuración → Impresora de tickets → Agente de impresión de esta caja**.
-Se necesitan la dirección del servidor, la clave, el Store ID y el POS ID.
+En el último comando, pegar la dirección `usb://…` que mostró el anterior. Una impresora
+de red (puerto 9100) no necesita este paso.
 
 ## 3. Instalar
-
-Desde la carpeta del proyecto:
 
 ```bash
 sudo ./packaging/linux/install.sh
 ```
 
-## 4. Configurar la impresora en el POS
+Pide los datos de la caja solo la primera vez. Al final tiene que decir
+**LISTO: Agent Printer está corriendo**.
 
-Tipo **USB** y, como nombre, el de la cola de CUPS (`TICKET`). Tocá **Probar**.
+## 4. Probar
+
+En el POS: tipo **USB**, nombre `TICKET`, y **Probar**. Reiniciar la PC y volver a probar.
 
 ## Operación
 
